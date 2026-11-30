@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="theme-color" content="#0e1016">
+<title>Trade Journal</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<style>
+:root{--bg:#0e1016;--side:#12151d;--card:#1a1e29;--f:#0f121a;--bd:#2b3140;--tx:#e8eaf1;--mu:#8b92a5;--ac:#5b8cff;--gr:#2fd08f;--rd:#ff5f6d;--am:#f5b94a;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:15px -apple-system,Segoe UI,system-ui,sans-serif;padding:env(safe-area-inset-top) 14px calc(76px + env(safe-area-inset-bottom))}
+h2{font-size:22px;margin:16px 0 10px}.mu{color:var(--mu)}.s{font-size:12px;margin-top:3px}
+.c{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:12px;margin-bottom:10px}
+.c>b,label{display:block;font-size:12px;color:var(--mu);margin:8px 0 5px}.c>b:first-child{margin-top:0}
+.chips{display:flex;flex-wrap:wrap;gap:6px}.chip{background:var(--f);border:1px solid var(--bd);border-radius:8px;padding:8px 11px;font-size:13px}
+.chip.on{color:#0b0d12;font-weight:600}
+input,textarea{width:100%;background:var(--f);color:var(--tx);border:1px solid var(--bd);border-radius:8px;padding:10px;font:inherit}
+.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.btn{display:block;width:100%;background:var(--ac);color:#0b0d12;border:0;border-radius:10px;padding:13px;font-weight:600;font-size:15px;margin-top:8px;text-align:center}
+.btn.alt{background:var(--card);color:var(--tx);border:1px solid var(--bd)}.btn.del{background:var(--card);color:var(--rd);border:1px solid var(--bd)}
+.ec{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:8px;margin-bottom:8px;overflow:hidden}
+.ec img{width:100%;border-radius:6px;display:block;margin-bottom:6px}.r{display:flex;justify-content:space-between;font-size:13px}
+.day{display:flex;gap:10px;margin-bottom:6px}.day>.d{width:46px;flex:none;font-size:12px;color:var(--mu);padding-top:10px}.day>div:last-child{flex:1;min-width:0}
+.add{color:var(--ac);font-weight:600;padding:10px 0;font-size:13px}.big{font-size:30px;font-weight:700;margin:2px 0}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--side);border-top:1px solid var(--bd);padding-bottom:env(safe-area-inset-bottom)}
+nav a{flex:1;text-align:center;padding:14px 0;color:var(--mu);font-size:13px}nav a.on{color:var(--tx);box-shadow:inset 0 3px var(--ac)}
+#t{position:fixed;left:14px;right:14px;top:calc(10px + env(safe-area-inset-top));background:var(--tx);color:#000;padding:12px;border-radius:10px;z-index:9}
+.pv{width:100%;border-radius:8px;margin-top:8px}.nv{display:flex;align-items:center;justify-content:space-between;gap:8px}.nv .chip{padding:8px 16px}
+</style></head><body><div id="app"></div><nav id="nav" hidden></nav>
+<script>
+const SB_URL='https://vrrnjxuvddxivisjpaks.supabase.co',SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZycm5qeHV2ZGR4aXZpc2pwYWtzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYwNjAxOTksImV4cCI6MjExMTYzNjE5OX0.1p0O6fDsQ_CnRKk5dSdBSTTrzfFLNJ6VV0kOSTlx7jc';   // anon key is safe to publish: access needs your login + RLS
+const sb=supabase.createClient(SB_URL,SB_KEY),app=document.getElementById('app');
+const C={won:['Won','var(--gr)'],stopped_out:['Stopped out','var(--rd)'],breakeven:['Break even','var(--ac)'],not_entered:['Not entered','var(--am)']};
+const O={
+ out:[['entered','I entered the trade'],['missed','I did not enter']],
+ bias:[['agree','Bias agreed'],['not_agree','Bias did not agree']],
+ result:[['won','Won'],['stopped_out','Stopped out'],['breakeven','Break even']],
+ sr:[['completely_wrong','Completely wrong'],['consolidation','Consolidation, then stopped out'],['tagged_out_then_my_direction','Tagged out, then price went my direction']],
+ wr:[['closed_much_earlier_than_should','I closed much earlier than I should have'],['spot_on_take_profit','Take Profit spot on']],
+ br:[['took_liquidity_tp_was_further','Price took my liquidity, but my TP was further (so be it)'],['didnt_like_price_action_closed',"Didn't like how the price action evolved, closed"]],
+ stay:[['stay_win','I would have won'],['stay_lose','I would have lost']],
+ kind:[['continuation','Continuation'],['reversal','Reversal']],
+ mr:[['price_already_moved_rr_too_low','Price had already moved before I had my confluences, RR was bad'],['strategy_not_satisfied','My strategy was not satisfied'],['no_direction_indication','No indication of a direction']],
+ would:[['won','I would have won'],['lost','I would have lost (low RR trade)']],
+ nodir:[['time','No direction time wise'],['confirmation','No direction confirmation wise']],
+ played:[['yes','Yes, played out as I predicted'],['no','No']],
+ asset:[['NQ','NQ'],['ES','ES']]};
+const COL={bias:{agree:'var(--gr)',not_agree:'var(--rd)'},result:{won:'var(--gr)',stopped_out:'var(--rd)',breakeven:'var(--ac)'},stay:{stay_win:'var(--gr)',stay_lose:'var(--rd)'},would:{won:'var(--gr)',lost:'var(--rd)'},played:{yes:'var(--gr)',no:'var(--rd)'},out:{missed:'var(--am)'},mr:{price_already_moved_rr_too_low:'var(--am)',strategy_not_satisfied:'var(--am)',no_direction_indication:'var(--am)'}};
+const SH={completely_wrong:'Completely wrong',consolidation:'Consolidation',tagged_out_then_my_direction:'Tagged out, then my way',took_liquidity_tp_was_further:'Liquidity taken, TP further',didnt_like_price_action_closed:"Closed, didn't like price action",closed_much_earlier_than_should:'Closed too early',spot_on_take_profit:'TP spot on',price_already_moved_rr_too_low:'Late, RR too low',strategy_not_satisfied:'Strategy not met',no_direction_indication:'No direction indication',time:'No direction (time wise)',confirmation:'No direction (confirmation wise)'};
+let E=[],IMG={},tab='work',f={},eid=null,newImg=null,fl='all',per='all',cm=new Date(),user=null;
+const iso=d=>d.toLocaleDateString('sv'),wk=s=>new Date(s+'T00:00').getDay(),esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const pr=v=>{if(v==null)return null;if(typeof v=='number')return v;const p=parseFloat(String(v).replace(',','.').split(':').pop());return isNaN(p)?null:p};
+function toast(m){const t=document.createElement('div');t.id='t';t.textContent=m;document.body.append(t);setTimeout(()=>t.remove(),3000)}
+function nextDate(){let d=new Date(E.length?E.map(j=>j.date).sort().pop()+'T00:00':Date.now());if(E.length)d.setDate(d.getDate()+1);while(d.getDay()%6==0)d.setDate(d.getDate()+1);return iso(d)}
+function blank(date){eid=null;newImg=null;f={date:date||nextDate(),asset:'',bias:null,out:null,result:null,sr:null,wr:null,br:null,stay:null,kind:null,tin:'',tout:'',rr:'',mr:null,would:null,nodir:null,conf:'',played:null,notes:''}}
+function fromJ(j){eid=j.id;newImg=null;const t=j.trade_taken;f={date:j.date,asset:j.asset||'',bias:j.bias,out:t?'entered':'missed',result:t?j.result:null,sr:j.stopped_out_reason,wr:j.win_reason,br:j.breakeven_reason,stay:j.breakeven_if_stayed,kind:j.setup_type,tin:j.entry_time||'',tout:j.close_time||'',rr:j.rr??'',mr:j.not_entered_reason,would:j.missed_trade_would_have,nodir:j.no_direction_kind,conf:j.missing_confluences||'',played:j.price_played_out_as_predicted===true?'yes':j.price_played_out_as_predicted===false?'no':null,notes:j.notes||''}}
+async function load(){const{data,error}=await sb.from('entries').select('data').eq('deleted',false);if(error)return toast(error.message);E=data.map(r=>r.data);
+ const n=E.map(j=>j.screenshot_after_close).filter(Boolean);if(n.length){const{data:u}=await sb.storage.from('shots').createSignedUrls(n,3600);(u||[]).forEach(x=>IMG[x.path]=x.signedUrl)}}
+const ch=(k,l)=>`<div class=chips>${O[l||k].map(([v,t])=>{const on=f[k]===v;return`<span class="chip${on?' on':''}" data-k="${k}" data-v="${v}" style="${on?'background:'+((COL[k]||{})[v]||'var(--ac)'):''}">${esc(t)}</span>`}).join('')}</div>`;
+const blk=(t,h)=>`<b>${t}</b>${h}`;
+function work(){
+ const o=f.out,r=f.result,m=f.mr,day=E.filter(j=>j.date==f.date&&j.id!=eid).length;
+ let h=`<h2>${eid?'Edit entry':'New entry'}</h2><p class="mu s">${f.date&&!isNaN(wk(f.date))?new Date(f.date+'T00:00').toDateString():''}${day?' · '+day+' trade(s) already saved this day':''}</p>`;
+ h+=`<div class=c><div class=g2><div><label>Date</label><input type=date data-f=date value="${f.date}"></div><div><label>Instrument</label>${ch('asset')}</div></div></div>`;
+ h+=`<div class=c><b>Did price agree with my bias?</b>${ch('bias')}</div><div class=c><b>What happened?</b>${ch('out')}</div>`;
+ if(o=='entered'){h+=`<div class=c><b>Result</b>${ch('result')}`;
+  if(r=='stopped_out')h+=blk('Why was I stopped out?',ch('sr'));
+  if(r=='won')h+=blk('How did I win?',ch('wr'));
+  if(r=='breakeven'){h+=blk('Why break even?',ch('br'));if(f.br)h+=blk('Would I win if I stayed, or would I lose?',ch('stay'))}
+  h+=blk('Continuation or reversal?',ch('kind'))+`<div class=g3><div><label>Entry</label><input type=time data-f=tin value="${f.tin}"></div><div><label>Close</label><input type=time data-f=tout value="${f.tout}"></div><div><label>RR</label><input inputmode=decimal data-f=rr value="${esc(f.rr)}"></div></div></div>`}
+ if(o=='missed'){h+=`<div class=c><b>What made me not enter?</b>${ch('mr')}`;
+  if(m=='price_already_moved_rr_too_low')h+=blk('If I had taken it, would I have won or lost that low RR trade?',ch('would'));
+  if(m=='no_direction_indication')h+=blk('What kind of no direction was it?',ch('nodir'));
+  if(m=='strategy_not_satisfied')h+=blk('Which confluences were not met?',`<textarea rows=3 data-f=conf>${esc(f.conf)}</textarea>`)+blk('Did price still play out the way I would have predicted?',ch('played'));
+  h+='</div>'}
+ const pv=newImg?newImg.url:IMG[(E.find(j=>j.id==eid)||{}).screenshot_after_close];
+ h+=`<div class=c><b>Screenshot after close</b><input type=file accept="image/*" id=file>${pv?`<img class=pv src="${pv}">`:''}</div><div class=c><b>Additional notes</b><textarea rows=5 data-f=notes>${esc(f.notes)}</textarea></div>`;
+ return h+`<button class=btn data-a=save>Save</button><button class="btn alt" data-a=new>+ New form</button>${eid?'<button class="btn del" data-a=del>Delete entry</button>':''}`}
+async function save(){
+ const tk=f.out=='entered';
+ if(!f.out)return toast("Pick: 'I entered' or 'I did not enter'");
+ if(tk&&!f.result)return toast('Pick the result');if(!tk&&!f.mr)return toast('Pick what made you not enter');
+ if(!/^\d{4}-\d\d-\d\d$/.test(f.date)||isNaN(wk(f.date)))return toast('Date must look like 2026-11-30');
+ if(wk(f.date)%6==0)return toast('Weekends are skipped');
+ const oth=E.filter(j=>j.date==f.date&&j.id!=eid);if(oth.length>=2)return toast('That day already has two trades');
+ const prev=E.find(j=>j.id==eid),no=prev?.date==f.date?prev.trade_no||1:(oth.some(j=>(j.trade_no||1)==1)?2:1);
+ const id=eid||new Date().toLocaleString('sv').replace(' ','_').replace(/:/g,''),ms=Date.now(),res=tk?f.result:null;
+ const rrv=pr(f.rr),shot=newImg?id+'.png':prev?.screenshot_after_close||null;
+ const j={id,date:f.date,trade_no:no,asset:f.asset||null,trade_taken:tk,bias:f.bias,result:tk?res:'not_entered',
+  stopped_out_reason:res=='stopped_out'?f.sr:null,win_reason:res=='won'?f.wr:null,breakeven_reason:res=='breakeven'?f.br:null,breakeven_if_stayed:res=='breakeven'?f.stay:null,
+  setup_type:tk?f.kind:null,entry_time:tk?f.tin||null:null,close_time:tk?f.tout||null:null,rr:tk?(rrv??(f.rr||null)):null,
+  not_entered_reason:tk?null:f.mr,no_direction_kind:!tk&&f.mr=='no_direction_indication'?f.nodir:null,missed_trade_would_have:!tk&&f.mr=='price_already_moved_rr_too_low'?f.would:null,
+  missing_confluences:!tk&&f.mr=='strategy_not_satisfied'?f.conf||null:null,price_played_out_as_predicted:!tk&&f.mr=='strategy_not_satisfied'?{yes:true,no:false}[f.played]??null:null,
+  notes:f.notes||null,screenshot_after_close:shot,saved_at:new Date().toLocaleString('sv').replace(' ','T'),updated_ms:ms};
+ if(newImg){const u=await sb.storage.from('shots').upload(id+'.png',newImg.blob,{upsert:true,contentType:'image/png'});if(u.error)return toast(u.error.message)}
+ const{error}=await sb.from('entries').upsert({id,date:f.date,updated_at:ms,deleted:false,data:j});if(error)return toast(error.message);
+ toast('Saved.');eid=id;newImg=null;await load();render()}
+async function del(){if(!confirm('Delete this entry and its screenshot?'))return;
+ await sb.from('entries').update({deleted:true,updated_at:Date.now()}).eq('id',eid);await sb.storage.from('shots').remove([eid+'.png']);
+ toast('Entry deleted.');blank();await load();render()}
+const bits=j=>[j.asset,...['stopped_out_reason','win_reason','breakeven_reason','not_entered_reason'].map(k=>j[k]&&j[k]!='nothing_notable'&&(SH[j[k]]||j[k]))].filter(Boolean);
+const ex=j=>[j.trade_no==2&&'Trade 2',j.bias&&(j.bias=='agree'?'Bias ✓':'Bias ✗'),j.setup_type,j.rr!=null&&'RR '+j.rr,(j.entry_time||j.close_time)&&(j.entry_time||'?')+' – '+(j.close_time||'?')].filter(Boolean);
+const ecard=j=>{const[n,c]=C[j.result]||['?','var(--mu)'],im=IMG[j.screenshot_after_close];return`<div class=ec data-open="${j.id}" style="border-top:3px solid ${c}">${im?`<img loading=lazy src="${im}">`:''}<div class=r><b style="color:${c}">${n}</b><span class=mu>${j.date}</span></div><div class=s>${esc(bits(j).join(' · '))}</div><div class="s mu">${esc(ex(j).join(' · '))}</div></div>`};
+const sorted=()=>[...E].sort((a,b)=>(b.date+b.id).localeCompare(a.date+a.id));
+function cal(){
+ const y=cm.getFullYear(),mo=cm.getMonth(),n=new Date(y,mo+1,0).getDate(),today=iso(new Date()),ct={won:0,stopped_out:0,breakeven:0,not_entered:0};let miss=0,rows='';
+ for(let d=1;d<=n;d++){const dt=new Date(y,mo,d),s=iso(dt);if(dt.getDay()%6==0)continue;
+  const l=E.filter(j=>j.date==s).sort((a,b)=>(a.trade_no||1)-(b.trade_no||1));l.forEach(j=>ct[j.result]++);if(!l.length&&s<=today)miss++;
+  rows+=`<div class=day><div class=d style="${s==today?'color:var(--ac);font-weight:700':''}">${dt.toLocaleDateString('en',{weekday:'short'})} ${d}</div><div>${l.map(ecard).join('')}${l.length<2&&s<=today?`<div class=add data-new="${s}">+ ${l.length?'2nd trade':'add'}</div>`:l.length?'':'<div class="s mu" style="padding:10px 0">–</div>'}</div></div>`}
+ return`<h2>Calendar</h2><div class=nv><span class=chip data-m=-1>‹</span><b>${cm.toLocaleDateString('en',{month:'long',year:'numeric'})}</b><span class=chip data-m=1>›</span></div><p class="mu s">Won ${ct.won} · Stopped out ${ct.stopped_out} · BE ${ct.breakeven} · Not entered ${ct.not_entered} · Missing days ${miss}</p>`+rows}
+function stats(){
+ const t=new Date(),ts=iso(t),L=E.filter(j=>per=='all'||(per=='month'?j.date.slice(0,7)==ts.slice(0,7):j.date>=iso(new Date(t-30*864e5))&&j.date<=ts)),
+ tk=L.filter(j=>j.trade_taken),W=tk.filter(j=>j.result=='won'),S=tk.filter(j=>j.result=='stopped_out'),B=tk.filter(j=>j.result=='breakeven'),K=L.filter(j=>!j.trade_taken),
+ rr=a=>a.map(j=>pr(j.rr)).filter(x=>x!=null),av=a=>a.length?(a.reduce((x,y)=>x+y,0)/a.length).toFixed(2):'–',pc=(a,b)=>b?(100*a/b).toFixed(1)+'%':'–',
+ days=new Set(L.map(j=>j.date)),dt=new Set(tk.map(j=>j.date)),ag=L.filter(j=>j.bias=='agree'),na=L.filter(j=>j.bias=='not_agree'),
+ wr=a=>{const w=a.filter(j=>j.result=='won').length,l=a.filter(j=>j.result=='stopped_out').length;return pc(w,w+l)},
+ ww=K.filter(j=>j.missed_trade_would_have=='won').length,wl=K.filter(j=>j.missed_trade_would_have=='lost').length,
+ st=(t,v,s,c)=>`<div class=c><b>${t}</b><div class=big style="color:${c||'var(--tx)'}">${v}</div><div class="s mu">${s}</div></div>`;
+ return`<h2>Stats</h2><div class=chips style="margin-bottom:10px">${[['all','All time'],['month','This month'],['30d','Last 30 days']].map(([v,t])=>`<span class="chip${per==v?' on':''}" data-per="${v}" style="${per==v?'background:var(--ac)':''}">${t}</span>`).join('')}</div><p class="mu s">${days.size} logged days · ${L.length} entries</p>`+
+ st('Win rate',pc(W.length,W.length+S.length),`${W.length} won · ${S.length} stopped out · ${B.length} BE (BE not counted)`,'var(--ac)')+
+ st('Days I take a trade',pc(dt.size,days.size),`${dt.size} of ${days.size} logged days`,'var(--ac)')+
+ st('Average RR',av(rr(tk)),`${rr(tk).length} of ${tk.length} trades have an RR`)+
+ st('Average winner RR',av(rr(W)),`${rr(W).length} of ${W.length} winners have an RR`,'var(--gr)')+
+ st('Average loser RR',av(rr(S)),`${rr(S).length} of ${S.length} losers have an RR`,'var(--rd)')+
+ st('Trades skipped',K.length,`Low-RR skips: ${ww} would have won, ${wl} would have lost`,'var(--am)')+
+ st('Break even',B.length,`${B.length} of ${tk.length} trades taken`,'var(--ac)')+
+ st('Bias agreed',pc(ag.length,ag.length+na.length),`${ag.length} agreed · ${na.length} did not`,'var(--ac)')+
+ st('Win rate by bias',wr(ag)+' / '+wr(na),'when bias agreed / when it did not','var(--ac)')}
+function ana(){const L=sorted().filter(j=>fl=='all'||j.result==fl);
+ return`<h2>Analysis</h2><div class=chips style="margin-bottom:10px">${[['all','All'],['won','Won'],['stopped_out','Stopped out'],['breakeven','BE'],['not_entered','Not entered']].map(([v,t])=>`<span class="chip${fl==v?' on':''}" data-fl="${v}" style="${fl==v?'background:'+(C[v]?C[v][1]:'var(--ac)'):''}">${t}</span>`).join('')}</div><p class="mu s">${L.length} of ${E.length} entries · tap a card to open it</p>`+(L.map(ecard).join('')||'<p class=mu>No entries yet.</p>')}
+function render(){
+ const V={work,calendar:cal,stats,analysis:ana},n=document.getElementById('nav');n.hidden=!user;
+ if(!user){n.innerHTML='';app.innerHTML=`<h2>Trade Journal</h2><div class=c><label>Email</label><input id=em type=email autocomplete=username><label>Password</label><input id=pw type=password autocomplete=current-password><button class=btn data-a=login>Sign in</button></div>`;return}
+ n.innerHTML=Object.keys(V).map(k=>`<a class="${k==tab?'on':''}" data-tab="${k}">${k[0].toUpperCase()+k.slice(1)}</a>`).join('');app.innerHTML=V[tab]()}
+const shrink=file=>new Promise(res=>{const i=new Image();i.onload=()=>{const s=Math.min(1,1600/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=i.width*s;c.height=i.height*s;c.getContext('2d').drawImage(i,0,0,c.width,c.height);c.toBlob(res,'image/png')};i.src=URL.createObjectURL(file)});
+document.body.addEventListener('click',async e=>{const t=e.target.closest('[data-k],[data-a],[data-tab],[data-open],[data-new],[data-m],[data-per],[data-fl]');if(!t)return;const d=t.dataset;
+ if(d.k){f[d.k]=f[d.k]===d.v?null:d.v}
+ else if(d.tab){tab=d.tab;window.scrollTo(0,0)}
+ else if(d.open){const j=E.find(x=>x.id==d.open);if(j){fromJ(j);tab='work';window.scrollTo(0,0)}}
+ else if(d.new){blank(d.new);tab='work';window.scrollTo(0,0)}
+ else if(d.m){cm=new Date(cm.getFullYear(),cm.getMonth()+ +d.m,1)}
+ else if(d.per)per=d.per;else if(d.fl)fl=d.fl;
+ else if(d.a=='save')return save();else if(d.a=='del')return del();else if(d.a=='new'){blank();window.scrollTo(0,0)}
+ else if(d.a=='login'){const{error}=await sb.auth.signInWithPassword({email:em.value.trim(),password:pw.value});if(error)return toast(error.message);user=(await sb.auth.getUser()).data.user;await load();blank()}
+ render()});
+document.body.addEventListener('input',e=>{const k=e.target.dataset.f;if(k)f[k]=e.target.value});
+document.body.addEventListener('change',async e=>{if(e.target.id=='file'&&e.target.files[0]){const b=await shrink(e.target.files[0]);newImg={blob:b,url:URL.createObjectURL(b)};render()}});
+(async()=>{const{data}=await sb.auth.getSession();user=data.session?.user||null;if(user)await load();blank();render()})();
+</script></body></html>
