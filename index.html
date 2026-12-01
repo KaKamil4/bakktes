@@ -35,7 +35,7 @@ body.lock{overflow:hidden}.ec .s{overflow-wrap:anywhere}
 .fs img{max-width:100%;max-height:100%;touch-action:pinch-zoom}.fs .chip{position:fixed;top:calc(12px + env(safe-area-inset-top));right:12px;background:#000a}
 </style></head><body><div id="app"></div><nav id="nav" hidden></nav><div id="ovl"></div>
 <script>
-const SB_URL='https://YOUR-PROJECT.supabase.co',SB_KEY='YOUR-ANON-KEY';   // anon key is safe to publish: access needs your login + RLS
+const SB_URL='https://vrrnjxuvddxivisjpaks.supabase.co',SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZycm5qeHV2ZGR4aXZpc2pwYWtzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYwNjAxOTksImV4cCI6MjExMTYzNjE5OX0.1p0O6fDsQ_CnRKk5dSdBSTTrzfFLNJ6VV0kOSTlx7jc';   // anon key is safe to publish: access needs your login + RLS
 const sb=supabase.createClient(SB_URL,SB_KEY),app=document.getElementById('app'),ovl=document.getElementById('ovl');
 const C={won:['Won','var(--gr)'],stopped_out:['Stopped out','var(--rd)'],breakeven:['Break even','var(--ac)'],not_entered:['Not entered','var(--am)']};
 const O={
